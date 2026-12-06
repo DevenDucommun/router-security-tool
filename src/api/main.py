@@ -62,9 +62,14 @@ static_path = Path(
 if static_path.exists():
     app.mount("/assets", StaticFiles(directory=str(static_path / "assets")), name="assets")
 
+    static_root = static_path.resolve()
+
     @app.get("/{path:path}")
     async def spa_fallback(request: Request, path: str):
-        file = static_path / path
-        if file.is_file():
+        # Serve a file only if it resolves inside the built SPA. Encoded
+        # "..", absolute paths and symlinks pointing out of it fall through to
+        # index.html, so the route cannot read arbitrary files.
+        file = (static_root / path).resolve()
+        if file.is_relative_to(static_root) and file.is_file():
             return FileResponse(file)
-        return FileResponse(static_path / "index.html")
+        return FileResponse(static_root / "index.html")

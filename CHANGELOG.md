@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- **Web UI file route:** the catch-all route that serves the built web UI
+  now serves only files inside the web build folder. Before this fix, an
+  encoded `..` or an absolute path in the URL returned any file the server
+  process could read.
+
 ## 1.1.0 — Scan Intelligence
 
 All four v1.1 roadmap items.
