@@ -1,13 +1,19 @@
 # Changelog
 
-## Unreleased
+## 1.1.1 — Security fix
+
+**Upgrade if you run the web dashboard.** Versions 1.0.1 and 1.1.0 are
+affected. The risk is highest for the Docker image, which listens on all
+interfaces.
 
 ### Security
 
 - **Web UI file route:** the catch-all route that serves the built web UI
   now serves only files inside the web build folder. Before this fix, an
   encoded `..` or an absolute path in the URL returned any file the server
-  process could read.
+  process could read. The SPA entry point is held to the same rule, and
+  paths that cannot be resolved (a NUL byte or a symlink loop) get a
+  controlled response instead of a server error. (#35)
 
 ## 1.1.0 — Scan Intelligence
 
