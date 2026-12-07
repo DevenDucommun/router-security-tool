@@ -57,6 +57,26 @@ def test_spa_fallback_never_serves_files_outside_web_dist(tmp_path, monkeypatch)
             r = client.get(attack)
             assert "SECRET-OUTSIDE-DIST" not in r.text, attack
             assert 'id="root"' in r.text, attack  # falls back to the SPA
+        r = client.get("/a%00b")  # unresolvable path: controlled fallback, not a 500
+        assert r.status_code == 200 and 'id="root"' in r.text
+    finally:
+        monkeypatch.delenv("ROUTER_SECURITY_WEB_DIST")
+        _reload_main()
+
+
+def test_spa_entry_point_symlinked_outside_web_dist_is_refused(tmp_path, monkeypatch):
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    secret = tmp_path / "secret.txt"
+    secret.write_text("SECRET-OUTSIDE-DIST")
+    (dist / "index.html").symlink_to(secret)
+    monkeypatch.setenv("ROUTER_SECURITY_WEB_DIST", str(dist))
+    try:
+        client = TestClient(_reload_main().app)
+        for route in ("/", "/history"):
+            r = client.get(route)
+            assert r.status_code == 404, route
+            assert "SECRET-OUTSIDE-DIST" not in r.text, route
     finally:
         monkeypatch.delenv("ROUTER_SECURITY_WEB_DIST")
         _reload_main()
