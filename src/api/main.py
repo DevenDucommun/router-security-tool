@@ -68,11 +68,13 @@ if static_path.exists():
         """Return the regular file `relative` names inside the built SPA, else None.
 
         Encoded "..", absolute paths, symlinks that leave the build folder, and
-        paths that cannot be resolved at all (a NUL byte, for example) all give None.
+        paths that cannot be resolved at all (a NUL byte, or a symlink loop) all
+        give None.
         """
         try:
             file = (static_root / relative).resolve()
-        except (OSError, ValueError):
+        except (OSError, ValueError, RuntimeError):
+            # RuntimeError: symlink loop on Python < 3.13 (OSError from 3.13 on).
             return None
         if file.is_relative_to(static_root) and file.is_file():
             return file
