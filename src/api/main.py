@@ -4,7 +4,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from api.routes import api_router
@@ -62,9 +62,29 @@ static_path = Path(
 if static_path.exists():
     app.mount("/assets", StaticFiles(directory=str(static_path / "assets")), name="assets")
 
+    static_root = static_path.resolve()
+
+    def _contained_file(relative: str):
+        """Return the regular file `relative` names inside the built SPA, else None.
+
+        Encoded "..", absolute paths, symlinks that leave the build folder, and
+        paths that cannot be resolved at all (a NUL byte, or a symlink loop) all
+        give None.
+        """
+        try:
+            file = (static_root / relative).resolve()
+        except (OSError, ValueError, RuntimeError):
+            # RuntimeError: symlink loop on Python < 3.13 (OSError from 3.13 on).
+            return None
+        if file.is_relative_to(static_root) and file.is_file():
+            return file
+        return None
+
     @app.get("/{path:path}")
     async def spa_fallback(request: Request, path: str):
-        file = static_path / path
-        if file.is_file():
-            return FileResponse(file)
-        return FileResponse(static_path / "index.html")
+        # Serve a file only if it resolves inside the built SPA; anything else
+        # gets the SPA entry point, which is held to the same rule.
+        file = _contained_file(path) or _contained_file("index.html")
+        if file is None:
+            return PlainTextResponse("Web UI entry point is unavailable", status_code=404)
+        return FileResponse(file)
